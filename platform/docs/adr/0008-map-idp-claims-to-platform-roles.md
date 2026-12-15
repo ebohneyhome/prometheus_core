@@ -71,7 +71,7 @@ PPLT-34 says the platform keeps no eligibility record of its own and checks elig
 | `usage` | `login`, `linked`, `both` | `login` providers appear on the sign-in page and back orgs. `linked` providers appear only in Connected accounts. `both` allows either |
 | `claim_paths` | List of strings, for example `["groups"]` or `["realm_access.roles"]` | The claims stored as assertions. A dotted path reads a nested claim. A value that isn't a string or a list of strings is ignored and logged with the provider and the claim name only, never the value. An empty list means no claims are stored and no mapping can match |
 | `use_userinfo` | boolean, default `false` | Read the claims from the userinfo endpoint instead of the ID token, for IdPs that leave groups out of the ID token or out of refreshed ID tokens |
-| `trusted_for_tags` | boolean, default `false` | Whether tag mappings may use this provider (M-7). `false` makes it authentication-only, which is ADR-007 Q-3 and PPLT-34 Q-15 as configuration. Setting it to `true` needs the classification authority's approval (PPLT-34 §9.2) and is audited |
+| `trusted_for_tags` | boolean, default `false` | Whether tag mappings may use this provider (M-7). `false` makes it authentication-only, which is ADR-007 Q-3 and PPLT-34 Q-15 as configuration. Setting it to `true` needs the classification authority's approval (PPLT-34 §9.2). The API refuses the change without an `approval_ref` (the approval's ticket or record ID), which is stored on the `identity_audit` row |
 | `freshness_mode` | `login_only`, `refresh_recheck`, `scim` | How assertions are refreshed ("Freshness" below) |
 | `recheck_interval_seconds` | integer | `refresh_recheck` only: how often the backend refreshes the stored upstream token and reads the claims again |
 | `max_assertion_age_seconds` | integer, required | The age past which this provider's assertions stop counting (M-8) |
@@ -200,7 +200,7 @@ The values are proposals for the approver and, for tag-trusted providers, the cl
 | --- | --- | --- |
 | Membership, group or role mapping in org O | A sys admin, or a holder of `idp_mapping.manage` in O (part of `org_admin` once PPLT-489 lands) | The provider is O's `oidc_provider_id` (M-6). The caller holds every permission of a role they map (PPLT-40: you can only grant roles whose permissions you hold) |
 | Tag mapping for a `platform` tag of org O | As above, plus `sensitivity_tag.manage` in O | The provider has `trusted_for_tags` |
-| Tag mapping for an `idp` tag | A sys admin only, recording the classification authority's approval in the audit row | The provider has `trusted_for_tags`, and the tag has no other mapping on that provider |
+| Tag mapping for an `idp` tag | A sys admin only. The API refuses the request without an `approval_ref` naming the classification authority's approval, which is stored on the `identity_audit` row | The provider has `trusted_for_tags`, and the tag has no other mapping on that provider |
 | A provider's claim profile, `trusted_for_tags` | A sys admin | — |
 
 The admin API sits next to the provider routes ([`routers/admin_oidc.py`](../../backend/app/routers/admin_oidc.py)): `GET`, `POST` and `DELETE /api/admin/oidc-providers/{id}/mappings`, and `POST /api/admin/oidc-providers/{id}/mappings/preview`, which takes a sample claim set and returns the targets it would produce without storing anything. To help admins find real claim values, the mapping page lists the values seen in `idp_assertions` for that provider and claim, with a count of users. Mappings are edited only through this API, never through agents.
@@ -295,6 +295,7 @@ Documents to update:
 | Q-6 | Must direct grants carry an expiry (PPLT-34 Q-6)? The model allows direct grants; this is policy. | PPLT-34 owners |
 | Q-7 | Spike: does INL's HPC IdP (or the Okta org behind `slurm`'s `idp_derived` mode) send a groups claim, include it in refreshed ID tokens or in userinfo, and allow `offline_access`? It joins the Credential Plane spikes. | PPLT-38 developer |
 | Q-8 | Should `org_admin` be mappable from an IdP group, or only granted directly, so that an IdP administrator can't make someone an org admin? This ADR allows it, subject to the "only grant what you hold" check. | Approver |
+| Q-9 | `approval_ref` makes the classification authority's approval traceable, but a sys admin still enters it alone. Is that enough, or must the approval be a record the classification authority creates in the platform (a second person)? | Classification authority |
 
 [adr-001]: https://nstinl.atlassian-us-gov-mod.net/wiki/spaces/Prometheus/pages/34866090
 [adr-003]: https://nstinl.atlassian-us-gov-mod.net/wiki/spaces/Prometheus/pages/34866140
