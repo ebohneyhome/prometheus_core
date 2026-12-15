@@ -1,8 +1,8 @@
-# ADR-008 IdP Claim Mapping: Platform Roles and Tag Eligibility from Login and Linked IdPs
+# ADR-009 IdP Claim Mapping: Platform Roles and Tag Eligibility from Login and Linked IdPs
 
 | | |
 | --- | --- |
-| **Number** | ADR-008 |
+| **Number** | ADR-009 |
 | **Approver** | Daniel Schwen |
 | **Jira** | [PPLT-488](https://nstinl.atlassian-us-gov-mod.net/browse/PPLT-488). Unblocks [PPLT-38](https://nstinl.atlassian-us-gov-mod.net/browse/PPLT-38). Related: [PPLT-4](https://nstinl.atlassian-us-gov-mod.net/browse/PPLT-4), [PPLT-34](https://nstinl.atlassian-us-gov-mod.net/browse/PPLT-34), [PPLT-40](https://nstinl.atlassian-us-gov-mod.net/browse/PPLT-40), [PPLT-51](https://nstinl.atlassian-us-gov-mod.net/browse/PPLT-51), [PPLT-489](https://nstinl.atlassian-us-gov-mod.net/browse/PPLT-489), [PPLT-538](https://nstinl.atlassian-us-gov-mod.net/browse/PPLT-538) |
 | **Resolves** | [ADR-007](0007-design-platform-jwts.md) Q-2 (freshness mechanism and maximum ages, as configuration with proposed defaults) and Q-3 (authentication-only IdPs, as the `trusted_for_tags` setting). PPLT-40's open item "map IdP groups or claims to org roles and tags". The data-model side of [PPLT-34][pplt-34] Q-15 |

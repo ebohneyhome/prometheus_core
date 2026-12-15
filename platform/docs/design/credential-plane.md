@@ -177,7 +177,7 @@ are needed.
   (when an `idp_derived` service exists).
 - It stores the upstream refresh token in Vault at
   `secret/data/idp/<provider_id>/{sub}`, one entry per provider, so a user with a
-  login IdP and a linked IdP keeps both ([ADR-008](../adr/0008-map-idp-claims-to-platform-roles.md)
+  login IdP and a linked IdP keeps both ([ADR-009](../adr/0009-map-idp-claims-to-platform-roles.md)
   shares the same stored token for its claim re-check). Older text that says
   `secret/data/idp/{sub}` means this path. That token never goes into the session
   cookie, the WST or Valkey.
