@@ -50,7 +50,7 @@ PPLT-34 says the platform keeps no eligibility record of its own and checks elig
 
 | # | Rule |
 | --- | --- |
-| M-1 | **Map, never pass through.** Raw claim values stay in the backend. They never enter a token, an A2A message, an agent-visible API or a log line other than the audit log (ADR-007 J-5, PPLT-34 §6). |
+| M-1 | **Map, never pass through.** Raw claim values stay in the backend. They never enter a token, an A2A message, an agent-visible API or a log line other than the audit log (`identity_audit`, under "Who manages mappings"; ADR-007 J-5, PPLT-34 §6). |
 | M-2 | **Store assertions, compute grants.** An assertion is "provider P said that identity I had value V for claim C, most recently at time T" (`idp_assertions`). Grants that come from assertions are computed when the PDP checks them, by joining fresh assertions to the current mappings. They are never written into `organization_users`, `group_users`, `organization_user_roles` or the tag grant tables. |
 | M-3 | **Each provider declares a claim profile:** which claims it reads, whether it calls userinfo, whether it is used for login, linking or both, whether it is trusted for tags, how its assertions stay fresh, and their maximum age (new `oidc_providers` columns). |
 | M-4 | **Mappings are exact.** A mapping row matches one provider, one claim and one exact value, and points at one target. Claim values are opaque strings: no wildcards, prefixes, regular expressions or case folding. One value may have several mapping rows (a group can make a user an org member and a group member). A tag has at most one mapping per provider (PPLT-34 §5.3.2), so "who is eligible for `ec:bison` through the HPC IdP" always has a single answer. |
@@ -206,6 +206,8 @@ The values are proposals for the approver and, for tag-trusted providers, the cl
 The admin API sits next to the provider routes ([`routers/admin_oidc.py`](../../backend/app/routers/admin_oidc.py)): `GET`, `POST` and `DELETE /api/admin/oidc-providers/{id}/mappings`, and `POST /api/admin/oidc-providers/{id}/mappings/preview`, which takes a sample claim set and returns the targets it would produce without storing anything. To help admins find real claim values, the mapping page lists the values seen in `idp_assertions` for that provider and claim, with a count of users. Mappings are edited only through this API, never through agents.
 
 Audit events: `idp.mapping_created`, `idp.mapping_deleted`, `idp.profile_changed`, `idp.link_created`, `idp.link_removed`, `idp.recheck_failed`, and `group.sync_delta` (PPLT-34 §8.1), which records the values added and removed for an identity. Claim values are recorded only in the audit log, which is where an EC eligibility change has to be traceable.
+
+No audit log exists in the backend yet. These events go to a new append-only admin-db table, `identity_audit` (`ts`, `event`, `actor_user_id`, `user_id`, `oidc_provider_id`, `idp_claim_mapping_id`, `detail` as JSON). The backend's database role gets `INSERT` and `SELECT` on it, and no `UPDATE` or `DELETE`. It follows the pattern of the Credential Plane's `credential_audit`, and like that table it is an interim outbox for the ADR-002 Immutable Audit Log: when ADR-002 is built, both forward to it. Claim values never go to the process logger (`logging`, `print`) or to an HTTP error body. Log lines name the provider, the claim and the identity ID, never a value. A test for each new code path checks this by asserting that a sentinel group name appears in `identity_audit` and nowhere in the captured logs.
 
 ### Worked example
 
