@@ -284,6 +284,7 @@ Documents to update:
 - [Database schema](../design/database_schema.md) gets the new tables and columns when they are built.
 - [`backend/CONTRACT.md`](../../backend/CONTRACT.md) and `frontend/src/lib/api/types.ts` get the mapping, preview, claim profile and Connected accounts routes as each step adds them.
 - The [Credential Plane](../design/credential-plane.md) Plane 1 retention section already uses the per-provider Vault path and says that a linked identity's stored token is shared with this ADR. ADR-007's token inventory and [DeepLynx User Credentials](../design/deeplynx-user-auth.md) still show `secret/data/idp/{sub}`, which that section defines as meaning the per-provider path.
+- [Adding agents](../docs/dev-docs/adding-agents.md) and [`agent-template/TUTORIAL.md`](../../../agent-template/TUTORIAL.md) say how an agent declares its sensitivity tags, once Q-5 decides the card field, in the same change as step 4.
 - PPLT-40's open item on IdP mapping is closed here.
 - ADR-007 needs no amendment. This ADR supplies the "IdP profile" and freshness rule that §9.3 refers to. For linked IdPs, "the user has to log in again" in §9.3 means linking that IdP again.
 
