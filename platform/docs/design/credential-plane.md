@@ -175,8 +175,12 @@ are needed.
 
 - At login, the backend requests `offline_access` from the Plane 1 OIDC provider
   (when an `idp_derived` service exists).
-- It stores the upstream refresh token in Vault at `secret/data/idp/{sub}`. That
-  token never goes into the session cookie, the WST or Valkey.
+- It stores the upstream refresh token in Vault at
+  `secret/data/idp/<provider_id>/{sub}`, one entry per provider, so a user with a
+  login IdP and a linked IdP keeps both ([ADR-008](../adr/0008-map-idp-claims-to-platform-roles.md)
+  shares the same stored token for its claim re-check). Older text that says
+  `secret/data/idp/{sub}` means this path. That token never goes into the session
+  cookie, the WST or Valkey.
 - Logout revokes it, and so do unlink and offboarding.
 - A derived credential can't outlive the user's upstream session, so an account
   that the IdP disables loses every derived credential at the next refresh.
