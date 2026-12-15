@@ -12,3 +12,4 @@ Numbered architecture decisions for the Prometheus platform. New ADRs go in this
 | ADR-006 | Agent Settings: Declared in the Agent Card, Overridden per User | [`../design/agent-settings.md`](../design/agent-settings.md) |
 | ADR-007 | Platform JWT Architecture: Per-Agent Tokens and a Platform-Held Run Record (proposed) | [`0007-design-platform-jwts.md`](0007-design-platform-jwts.md) |
 | ADR-008 | Route Authorization: Declared Resource and Action Permissions per Route (proposed) | [`0008-enforce-route-permissions.md`](0008-enforce-route-permissions.md) |
+| ADR-009 | IdP Claim Mapping: Platform Roles and Tag Eligibility from Login and Linked IdPs (proposed) | [`0009-map-idp-claims-to-platform-roles.md`](0009-map-idp-claims-to-platform-roles.md) |
