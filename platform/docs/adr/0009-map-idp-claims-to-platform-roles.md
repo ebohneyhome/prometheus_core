@@ -5,7 +5,7 @@
 | **Number** | ADR-009 |
 | **Approver** | Daniel Schwen |
 | **Jira** | [PPLT-488](https://nstinl.atlassian-us-gov-mod.net/browse/PPLT-488). Unblocks [PPLT-38](https://nstinl.atlassian-us-gov-mod.net/browse/PPLT-38). Related: [PPLT-4](https://nstinl.atlassian-us-gov-mod.net/browse/PPLT-4), [PPLT-34](https://nstinl.atlassian-us-gov-mod.net/browse/PPLT-34), [PPLT-40](https://nstinl.atlassian-us-gov-mod.net/browse/PPLT-40), [PPLT-51](https://nstinl.atlassian-us-gov-mod.net/browse/PPLT-51), [PPLT-489](https://nstinl.atlassian-us-gov-mod.net/browse/PPLT-489), [PPLT-538](https://nstinl.atlassian-us-gov-mod.net/browse/PPLT-538) |
-| **Resolves** | [ADR-007](0007-design-platform-jwts.md) Q-2 (freshness mechanism and maximum ages) and Q-3 (authentication-only IdPs). PPLT-40's open item "map IdP groups or claims to org roles and tags". The data-model side of [PPLT-34][pplt-34] Q-15 |
+| **Resolves** | [ADR-007](0007-design-platform-jwts.md) Q-2 (freshness mechanism and maximum ages, as configuration with proposed defaults) and Q-3 (authentication-only IdPs, as the `trusted_for_tags` setting). PPLT-40's open item "map IdP groups or claims to org roles and tags". The data-model side of [PPLT-34][pplt-34] Q-15 |
 | **Related** | [ADR-001][adr-001], [ADR-003][adr-003], [ADR-005][adr-005], [ADR-007](0007-design-platform-jwts.md) (§9), [PPLT-34 Authorization draft][pplt-34] (§5.3, §5.4, §6, §8.1, §9.1, §9.2), [Database schema](../design/database_schema.md), [Credential Plane](../design/credential-plane.md), [DeepLynx User Credentials](../design/deeplynx-user-auth.md), [User Proof Chain](../design/user-proof-chain.md) |
 
 This ADR decides how the platform turns what an identity provider says about a user (groups, roles, other claims) into org membership, platform group membership, org roles and sensitivity tag eligibility. It covers the front-door IdP the user signs in with and secondary IdPs the user links later, such as an HPC IdP whose groups encode access to export-controlled codes. It is written for the developer who builds PPLT-38, the owners of ADR-007 and PPLT-34, and the classification authority.
@@ -29,7 +29,7 @@ The RBAC tables exist (migration `b45ab8e34eb9`, [`database_schema.md`](../desig
 - **Multiple IdPs, never linked by email.** Mappings are per IdP, accounts are linked only through an explicit verified step, and each IdP has a `trusted_for_tags` setting (PPLT-34 §5.4).
 - **Tags are compartmented and owned upstream.** EC and CUI eligibility comes only from an IdP authoritative for that tag, one tag maps to one group with no wildcards, and the platform keeps no record of its own of who holds EC access (PPLT-34 §5.3).
 - **Provision in bulk, fail closed.** Access comes through IdP groups mapped at org or project level, direct grants are the exception, and failures deny (PPLT-34 P7, P11, Q-6).
-- **One IdP per org, and SysAdmin is a flag.** An org member signs in through the org's IdP, and SysAdmin is `users.is_sys_admin`, not a role (PPLT-40, designed but not built).
+- **One IdP per org, and SysAdmin is a flag.** An org member signs in through the org's IdP, and SysAdmin is `users.is_sys_admin`, not a role (PPLT-40, designed but not built). Roles carry no scope; the table they are granted through sets the scope.
 
 ### Two kinds of IdP
 
@@ -45,15 +45,15 @@ PPLT-34 says the platform keeps no eligibility record and checks live, ADR-007 �
 
 | # | Rule |
 | --- | --- |
-| M-1 | **Map, never pass through.** Raw claim values never enter a token, an A2A message, an agent-visible API or any log except `identity_audit`. PPLT-38 reviews check the token-minting paths (`identity.mint_for_user`, the SDK's `mint_user_token` `extra_claims`, and ADR-007's agent tokens) for leaks. |
+| M-1 | **Map, never pass through.** Raw claim values never enter a token, an A2A message, an agent-visible API or any log except `identity_audit`. PPLT-38 reviews check the token-minting paths (`identity.mint_for_user`, `extra_claims` on `mint_user_token` in `sdk/prometheus_api/agent/identity.py`, and ADR-007's agent tokens) for leaks. |
 | M-2 | **Store assertions, compute grants.** An assertion is "provider P said identity I had value V for claim C, last at time T" (`idp_assertions`). Derived grants are computed at check time by joining fresh assertions to current mappings, and are never written to the grant tables. |
-| M-3 | **Each provider declares a claim profile:** which claims it reads, from where, whether it is for login or linking, whether it is trusted for tags, and how its assertions stay fresh. |
+| M-3 | **Each provider declares a claim profile:** which claims it reads, from where, whether it is for login or linking, whether it is trusted for tags, how its assertions stay fresh, and their maximum age. |
 | M-4 | **Mappings are exact.** One provider, one claim, one exact value, one target. No wildcards, prefixes, regular expressions or case folding. A value may have several mappings, but a tag has at most one mapping per provider (PPLT-34 §5.3.2). |
-| M-5 | **Four target types:** org membership, group membership, org role and tag eligibility. Project roles come through groups and `project_group_roles` (PPLT-34 P11). No mapping can produce `is_sys_admin`. |
+| M-5 | **Four target types:** org membership, group membership, org role and tag eligibility. Project roles come through groups and `project_group_roles`, so one IdP group stands for one project team (PPLT-34 P11). No mapping can produce `is_sys_admin`. |
 | M-6 | **Only the org's own IdP maps into the org.** Membership, group and role mappings in org O must name O's `oidc_provider_id`. A linked IdP feeds tag eligibility only. |
 | M-7 | **Tags declare where eligibility comes from.** An `idp` tag (EC, CUI, proprietary) counts only through a fresh, mapped assertion, can't be granted directly, and isn't covered by `sensitivity_tag.bypass`. A `platform` tag (an org's own team tags) also accepts direct grants. Every tag mapping needs a provider with `trusted_for_tags = true`. |
 | M-8 | **Stale means absent.** An assertion counts only while `now − last_asserted_at ≤ max_assertion_age_seconds` and its provider is enabled. A tag-trusted provider can't use `login_only`. |
-| M-9 | **A sync replaces the whole value set.** Each login, link, re-check or SCIM push replaces the identity's stored values for each configured claim in one transaction, serialized by a row lock on `user_identities`. A missing claim is an empty set. A definitive refusal (`invalid_grant`, disabled account) deletes the identity's assertions. A transient failure deletes nothing, and the values age out. |
+| M-9 | **A sync replaces the whole value set.** Each login, link, re-check or SCIM push replaces the identity's stored values for each configured claim in one transaction, serialized by a row lock on `user_identities`, and the later one wins. A missing claim is an empty set. A definitive refusal (`invalid_grant`, disabled account) deletes the identity's assertions. A transient failure deletes nothing, and the values age out. |
 | M-10 | **Linking is explicit.** A linked identity is created only while the user is signed in, through an authorization-code flow with PKCE, never by matching an email. Unlinking deletes the identity, its assertions and its stored tokens. |
 | M-11 | **Grants only add up.** Effective authority is the union of direct and derived grants. There are no deny mappings. Admins can't edit derived grants, and a sync never touches direct grants. |
 | M-12 | **Every effective grant says why.** Each effective row carries its source (`direct`, or the mapping and assertion), so a decision can name its reason, for example "member of `thermal` through inl-okta group `prom-thermal-team`, asserted at 09:12". |
@@ -64,9 +64,9 @@ PPLT-34 says the platform keeps no eligibility record and checks live, ADR-007 �
 | Column | Values | Meaning |
 | --- | --- | --- |
 | `usage` | `login`, `linked`, `both` | `login` providers appear on the sign-in page and back orgs; `linked` ones appear only in Connected accounts |
-| `claim_paths` | list, for example `["groups"]` or `["realm_access.roles"]` | Claims stored as assertions. A dotted path reads a nested claim. Non-string values are ignored and logged without the value |
+| `claim_paths` | list, for example `["groups"]` or `["realm_access.roles"]` | Claims stored as assertions. A dotted path reads a nested claim. Non-string values are ignored and logged without the value. An empty list means no claims are stored and no mapping can match |
 | `use_userinfo` | boolean, default `false` | Read claims from userinfo instead of the ID token |
-| `trusted_for_tags` | boolean, default `false` | Whether tag mappings may use this provider. `false` makes it authentication-only (ADR-007 Q-3). Setting `true` needs the classification authority's approval, and the API requires an `approval_ref` |
+| `trusted_for_tags` | boolean, default `false` | Whether tag mappings may use this provider. `false` makes it authentication-only (ADR-007 Q-3). Setting `true` needs the classification authority's approval, and the API requires an `approval_ref`, which is stored on the `identity_audit` row |
 | `freshness_mode` | `login_only`, `refresh_recheck`, `scim` | How assertions are refreshed ("Freshness") |
 | `recheck_interval_seconds` | integer | `refresh_recheck` only |
 | `max_assertion_age_seconds` | integer, required | Age past which assertions stop counting (M-8) |
@@ -136,7 +136,7 @@ The PDP reads only these views. "Fresh" means `a.last_asserted_at > now() - p.ma
 | `effective_group_members` | `group_users` | Fresh assertions matching `group` mappings |
 | `effective_organization_roles` | `organization_user_roles` | Fresh assertions matching `organization_role` mappings |
 | `effective_project_roles` | `project_user_roles` | `project_group_roles` over `effective_group_members`, plus org roles applied to the org's projects |
-| `effective_tag_eligibility` | Unexpired user and group tag grants, `platform` tags only | Fresh assertions matching `sensitivity_tag` mappings |
+| `effective_tag_eligibility` | Active, unexpired rows of `sensitivity_tag_user_grants` and `sensitivity_tag_group_grants` (the group grants over `effective_group_members`), `platform` tags only | Fresh assertions matching `sensitivity_tag` mappings |
 
 Each row carries `source` and, for derived rows, `idp_claim_mapping_id` and `last_asserted_at` (M-12). The visibility checks in `rbac.py` move to `effective_organization_members`. A direct grant still needs a direct membership row (the grant tables reference `organization_users`), so the admin UI warns when a direct role gives an IdP-provisioned user access that no longer depends on the IdP.
 
@@ -176,7 +176,7 @@ sequenceDiagram
 | Mode | Refreshed by | Proposed `max_assertion_age_seconds` | Tags |
 | --- | --- | --- | --- |
 | `login_only` | Each login or re-link | `BACKEND_TOKEN_TTL_SECONDS` (86400 s today), read from that setting so it tracks the session length | No |
-| `refresh_recheck` | The re-check job, every 900 s, using the stored refresh token | 3600 s, so an outage or repeated failures longer than an hour deny | Yes |
+| `refresh_recheck` | The re-check job, every `recheck_interval_seconds` (proposed 900 s), using the stored refresh token | 3600 s, so an outage or repeated failures longer than an hour deny | Yes |
 | `scim` | SCIM 2.0 pushes, plus a daily full reconcile | 93600 s (26 h); it only bounds missed pushes | Yes |
 
 These are per-provider defaults for the approver and classification authority, changeable without amending this ADR. `login_only` needs no stored token or job, so it ships first, but a user removed from a group keeps the derived access until their next login or session end, which is why tags can't use it.
@@ -187,10 +187,10 @@ These are per-provider defaults for the approver and classification authority, c
 | --- | --- | --- |
 | Membership, group or role in org O | A sys admin, or a holder of `idp_mapping.manage` in O (part of `org_admin` once PPLT-489 lands) | The provider is O's IdP (M-6), and the caller holds every permission of a mapped role (PPLT-40) |
 | Tag, `platform` tag of org O | As above, plus `sensitivity_tag.manage` in O | The provider is `trusted_for_tags` |
-| Tag, `idp` tag | A sys admin, with an `approval_ref` for the classification authority's approval | The provider is `trusted_for_tags`, and the tag has no other mapping on it |
+| Tag, `idp` tag | A sys admin only, with an `approval_ref` for the classification authority's approval, stored on the `identity_audit` row | The provider is `trusted_for_tags`, and the tag has no other mapping on it |
 | Claim profile, `trusted_for_tags` | A sys admin | — |
 
-The admin API is new, beside [`routers/admin_oidc.py`](../../backend/app/routers/admin_oidc.py): `GET`, `POST` and `DELETE /api/admin/oidc-providers/{id}/mappings`, and `POST .../mappings/preview`, which returns the targets a sample claim set would produce. The mapping page lists the values seen in `idp_assertions` for that provider and claim, with user counts. Agents can't edit mappings.
+The mapping API is new (none of these routes exist yet): `GET`, `POST` and `DELETE /api/oidc-providers/{id}/mappings`, and `POST .../mappings/preview`, which returns the targets a sample claim set would produce. A route names the resource, never a role: each route checks the caller's permissions against the table above, so an org admin who holds `idp_mapping.manage` can use them without being a sys admin. The existing `/api/admin/...` routers gate the whole router on `require_admin` and are not the pattern to follow (route permissions are PPLT-489). The mapping page lists the values seen in `idp_assertions` for that provider and claim, with user counts. Agents can't edit mappings.
 
 ### Audit
 
@@ -201,7 +201,7 @@ Events: `idp.mapping_created`, `idp.mapping_deleted`, `idp.profile_changed`, `id
 Illustrative only; whether INL's HPC IdP sends groups is Q-7. `inl-okta` is `login`, `login_only`, not tag-trusted. `inl-hpc` is `linked`, `refresh_recheck` (900 s / 3600 s), tag-trusted. Org `INL` uses `inl-okta`, and its tag `ec:bison` is an `idp` tag. Mappings: `inl-okta` `groups` = `prom-users` → member of `INL`; `prom-thermal-team` → group `thermal` (which holds `project_member` on Thermal); `prom-inl-admins` → `org_admin`; `inl-hpc` `groups` = `ec-bison-users` → `ec:bison`.
 
 1. The user signs in with `groups: ["prom-users", "prom-thermal-team"]`. With no admin action, they are an INL member and a `project_member` of Thermal, and see Thermal's untagged agents.
-2. They link `inl-hpc`, which says `groups: ["ec-bison-users"]`. They become eligible for `ec:bison`, and `bison-agent` appears.
+2. They link `inl-hpc`, which says `groups: ["ec-bison-users"]`. They become eligible for `ec:bison`, and `bison-agent`, whose card lists `ec:bison` (the card field is Q-5), appears.
 3. HPC removes them from the group. Within 900 s the re-check deletes the assertion, the agent disappears, and the next refresh of a run that needs `ec:bison` is refused. Their Okta-based access is unaffected.
 4. If HPC is down instead, `ec:bison` drops out 3600 s after the last good re-check, with no job deleting anything.
 5. If Okta removes them from `prom-thermal-team`, it shows at their next login or within 86400 s, because `inl-okta` is `login_only`.
@@ -229,7 +229,7 @@ A change takes effect at the next PDP check. For a running run that is the next 
 
 ### Negative
 
-- Every PDP check joins assertions, mappings and providers. Any cache must be request-scoped or in Valkey (never a module-level dict, so `BACKEND_WORKERS` > 1 stays correct), invalidated on writes, and no longer-lived than the shortest maximum age it depends on. A PEP that reads `organization_users` directly would miss derived members.
+- Every PDP check joins assertions, mappings and providers. Any cache must be request-scoped or in Valkey (never a module-level dict, so `BACKEND_WORKERS` > 1 stays correct; [`backend/README.md`](../../backend/README.md), "Multi-worker"), invalidated on writes, and no longer-lived than the shortest maximum age it depends on. A PEP that reads `organization_users` directly would miss derived members.
 - `login_only` keeps a removed group's access for up to a session. Shorter windows need `offline_access`, refresh tokens in Vault and a re-check job, none of which exist yet.
 - Claim values are IdP-specific (Entra sends group object IDs, Keycloak nests roles), so admins rely on the values-seen list and the preview. An Entra "groups overage" response yields an empty set, which fails closed and must show in `last_sync_error`.
 - `user_identities` must be built and `users.provider`, `external_subject` and `role` migrated first, on top of ADR-007's `sub` migration.
@@ -239,7 +239,7 @@ A change takes effect at the next PDP check. For a running run that is the next 
 
 A possible build order for PPLT-38:
 
-1. **Identities and the admin flag.** Build `user_identities` and enforce the org's IdP on membership. Add `users.is_sys_admin` (backfilled from `role == "admin"`) and switch every admin check to it at once: `require_admin` and `is_platform_admin` in `security.py`, and `isPlatformAdmin` and the header role display in the frontend. Then retire `users.role`, `default_role` and its field in `AdminOidcProviders.tsx`.
+1. **Identities and the admin flag.** Build `user_identities`, move `users.provider` and `external_subject` to it, and enforce the org's IdP on membership (today `add_member` doesn't check it). Add `users.is_sys_admin` (backfilled from `role == "admin"`) and switch every admin check to it at once: `require_admin` and `is_platform_admin` in `security.py`, and `isPlatformAdmin` (`frontend/src/features/auth/roles.ts`) and the header role display in the frontend. Then retire `users.role`, `default_role`, its `_ROLES` check in `admin_oidc.py`, and its field in `AdminOidcProviders.tsx`.
 2. **Assertions at login,** `login_only` only: the profile columns, `idp_assertions`, `group.sync_delta`, and the profile fields on the provider form.
 3. **Mappings and effective views,** with the admin API, preview and a mappings section per provider in the frontend. Role targets depend on PPLT-538 and PPLT-489.
 4. **Tags:** the sensitivity tables (PPLT-51), `eligibility_source`, tag mappings, and the agent-visibility check, with the agent list showing why an agent is unavailable (PPLT-34 §9.1).
@@ -256,7 +256,7 @@ Documents to update as each step lands: [Database schema](../design/database_sch
 | Q-2 | The freshness defaults, and whether any tag needs a shorter window than its provider's. | Approver; classification authority for tag-trusted providers |
 | Q-3 | Which IdPs are `trusted_for_tags`, and for which tags. | Classification authority (PPLT-34 §9.2) |
 | Q-4 | Can a group hold an org-level role (`organization_group_roles`)? Until then, org roles map straight from a claim value. | PPLT-40 owners |
-| Q-5 | How an agent card names a tag, since tag names are unique only within an org or project (PPLT-40 Decision 4). It must be its own field (ADR-007's `accepts_tags`), never the card's routing `tags`, or a visibility tag would change routing. | PPLT-40 / PPLT-51 owners |
+| Q-5 | How an agent card names a tag, since tag names are unique only within an org or project (PPLT-40 Decision 4). It must be its own field (ADR-007's `accepts_tags`), never the card's routing `tags` (`scope:<domain>`, `prometheus:orchestrator`, `capability_cache.get_by_tag`), or a visibility tag would change routing. | PPLT-40 / PPLT-51 owners |
 | Q-6 | Must direct grants carry an expiry (PPLT-34 Q-6)? | PPLT-34 owners |
 | Q-7 | Spike: does INL's HPC IdP (or the Okta org behind `slurm`'s `idp_derived` mode) send groups in refreshed ID tokens or userinfo, and allow `offline_access`? | PPLT-38 developer |
 | Q-8 | Should `org_admin` be mappable from an IdP group, or only granted directly? This ADR allows it, subject to the "only grant what you hold" check. | Approver |
