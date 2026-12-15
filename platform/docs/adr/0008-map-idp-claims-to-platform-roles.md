@@ -190,7 +190,7 @@ At every PEP (ADR-007 §9.1), the PDP reads the effective views for the user and
 
 | Mode | How assertions are refreshed | Proposed default `max_assertion_age_seconds` | Allowed with `trusted_for_tags` |
 | --- | --- | --- | --- |
-| `login_only` | Each login (front door) or each re-link (linked IdP) | `BACKEND_TOKEN_TTL_SECONDS` (86400 s today), so assertions last as long as the session they came with | No |
+| `login_only` | Each login (front door) or each re-link (linked IdP) | `BACKEND_TOKEN_TTL_SECONDS` (86400 s today, `backend/app/config.py`), so assertions last as long as the session they came with. The default is read from that setting, not copied, so a change to the session length moves it too | No |
 | `refresh_recheck` | The re-check job, every `recheck_interval_seconds` (proposed 900 s), using the stored refresh token | 3600 s, so a few failed re-checks in a row deny, and an IdP outage longer than an hour denies | Yes |
 | `scim` | The IdP pushes user and group changes to a SCIM 2.0 endpoint, and the backend reconciles everything at least once a day | 93600 s (26 h: one daily reconcile plus margin). Removals arrive by push, so the age only bounds missed pushes | Yes |
 
