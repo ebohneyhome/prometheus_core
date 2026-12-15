@@ -69,7 +69,7 @@ PPLT-34 says the platform keeps no eligibility record of its own and checks elig
 | Column | Values | Meaning |
 | --- | --- | --- |
 | `usage` | `login`, `linked`, `both` | `login` providers appear on the sign-in page and back orgs. `linked` providers appear only in Connected accounts. `both` allows either |
-| `claim_paths` | List of strings, for example `["groups"]` or `["realm_access.roles"]` | The claims stored as assertions. A dotted path reads a nested claim. A value that isn't a string or a list of strings is ignored and logged. An empty list means no claims are stored and no mapping can match |
+| `claim_paths` | List of strings, for example `["groups"]` or `["realm_access.roles"]` | The claims stored as assertions. A dotted path reads a nested claim. A value that isn't a string or a list of strings is ignored and logged with the provider and the claim name only, never the value. An empty list means no claims are stored and no mapping can match |
 | `use_userinfo` | boolean, default `false` | Read the claims from the userinfo endpoint instead of the ID token, for IdPs that leave groups out of the ID token or out of refreshed ID tokens |
 | `trusted_for_tags` | boolean, default `false` | Whether tag mappings may use this provider (M-7). `false` makes it authentication-only, which is ADR-007 Q-3 and PPLT-34 Q-15 as configuration. Setting it to `true` needs the classification authority's approval (PPLT-34 §9.2) and is audited |
 | `freshness_mode` | `login_only`, `refresh_recheck`, `scim` | How assertions are refreshed ("Freshness" below) |
