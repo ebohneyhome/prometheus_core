@@ -231,6 +231,8 @@ The steps:
 4. If the HPC IdP is down instead, the re-checks fail, and `ec:bison` drops out 3600 s after the last successful re-check. The design fails closed without any job deleting anything.
 5. If Okta removes the user from `prom-thermal-team`, the change shows at their next login, or at the latest when the 86400 s session-length assertion runs out, because `inl-okta` is `login_only`. Switching `inl-okta` to `refresh_recheck` shortens that.
 
+In every case, a change takes effect at the next PDP check, not in the middle of a call. For a run already in progress, that is the next dispatch or agent-token refresh, which ADR-007 §5.2 makes a check point and which happens at least every 10 minutes. A tool call already running finishes with the token it has.
+
 ### Options considered
 
 **Pass IdP groups through to agents.** Rejected by PPLT-34 §6: every agent would have to understand every IdP's group names and interpret EC groups correctly, and agents would learn more than they need. ADR-007 J-5 rules out the groups in tokens as well.
