@@ -267,15 +267,16 @@ The steps:
 A possible build order for PPLT-38:
 
 1. **Identities and the admin flag.** Build `user_identities`, move `provider` and `external_subject` to it, and enforce the org's IdP on membership (today `add_member` doesn't check it). Add `users.is_sys_admin`, backfilled from `role == "admin"`, and move every admin check to it in one change: `require_admin` and `is_platform_admin` in `security.py`, and `isPlatformAdmin` (`frontend/src/features/auth/roles.ts`) and the header's role display in the frontend. Until then `users.role` stays the admin signal. Then retire `users.role`, `oidc_providers.default_role`, its `_ROLES` validation in `admin_oidc.py`, and the "Default role for new accounts" field in `AdminOidcProviders.tsx`, so no admin is left thinking a provider still assigns authority.
-2. **Assertions at login.** The claim profile columns, `idp_assertions`, capture of `claim_paths` at login, and `group.sync_delta`, with `login_only` only.
-3. **Mappings and effective views.** Membership, group and org role mappings, the effective views, moving `rbac.py` visibility to them, and the admin API with preview. This depends on PPLT-538's role grants and PPLT-489's org admins for the role targets.
-4. **Tags.** Build the sensitivity tables (non-MVP today, PPLT-51), `eligibility_source`, tag mappings, and the agent-visibility check.
-5. **Linked IdPs.** The Connected accounts link flow, refresh token storage per provider, and the `refresh_recheck` job, shared with the Credential Plane's `idp_derived` mode.
+2. **Assertions at login.** The claim profile columns, `idp_assertions`, capture of `claim_paths` at login, and `group.sync_delta`, with `login_only` only. In the frontend, the claim profile fields on the provider form in `AdminOidcProviders.tsx` and in `lib/api/types.ts`.
+3. **Mappings and effective views.** Membership, group and org role mappings, the effective views, moving `rbac.py` visibility to them, and the admin API with preview. This depends on PPLT-538's role grants and PPLT-489's org admins for the role targets. In the frontend, a mappings section per provider: the mapping list with each mapping's target, the "values seen" list, the preview, and a way to add and delete mappings.
+4. **Tags.** Build the sensitivity tables (non-MVP today, PPLT-51), `eligibility_source`, tag mappings, and the agent-visibility check. In the frontend, the agent list shows an agent that is unavailable because of a missing tag as unavailable, with that reason (PPLT-34 §9.1).
+5. **Linked IdPs.** The Connected accounts link flow, refresh token storage per provider, and the `refresh_recheck` job, shared with the Credential Plane's `idp_derived` mode. In the frontend, the Connected accounts page, which doesn't exist yet: each linked IdP with its `last_synced_at`, a "link again" prompt when `last_sync_error` is set, and unlink. It is the same page the Credential Plane's [Connected accounts](../design/credential-plane.md#connected-accounts) design describes, so the two are built as one.
 6. **SCIM,** if an IdP that needs it appears.
 
 Documents to update:
 
 - [Database schema](../design/database_schema.md) gets the new tables and columns when they are built.
+- [`backend/CONTRACT.md`](../../backend/CONTRACT.md) and `frontend/src/lib/api/types.ts` get the mapping, preview, claim profile and Connected accounts routes as each step adds them.
 - The [Credential Plane](../design/credential-plane.md) Plane 1 retention section moves to the per-provider Vault path and notes that a linked identity is shared with this ADR.
 - PPLT-40's open item on IdP mapping is closed here.
 - ADR-007 needs no amendment. This ADR supplies the "IdP profile" and freshness rule that §9.3 refers to. For linked IdPs, "the user has to log in again" in §9.3 means linking that IdP again.
