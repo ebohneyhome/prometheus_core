@@ -129,6 +129,8 @@ Table sensitivity_tags {
 }
 ```
 
+`NULLS NOT DISTINCT` needs Postgres 15 or later. `admin-db` is pinned to Postgres 18 in `docker-compose.yml`, and a deployment on an older server needs a unique expression index with `COALESCE` instead.
+
 The existing grant tables don't change. Derived grants live in no table, so their keys never conflict with direct grants and a stale assertion can never leave a row behind.
 
 ### Effective grants
