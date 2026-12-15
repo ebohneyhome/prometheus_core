@@ -266,7 +266,7 @@ The steps:
 
 A possible build order for PPLT-38:
 
-1. **Identities.** Build `user_identities`, move `provider` and `external_subject` to it, and enforce the org's IdP on membership (today `add_member` doesn't check it).
+1. **Identities and the admin flag.** Build `user_identities`, move `provider` and `external_subject` to it, and enforce the org's IdP on membership (today `add_member` doesn't check it). Add `users.is_sys_admin`, backfilled from `role == "admin"`, and move every admin check to it in one change: `require_admin` and `is_platform_admin` in `security.py`, and `isPlatformAdmin` (`frontend/src/features/auth/roles.ts`) and the header's role display in the frontend. Until then `users.role` stays the admin signal. Then retire `users.role`, `oidc_providers.default_role`, its `_ROLES` validation in `admin_oidc.py`, and the "Default role for new accounts" field in `AdminOidcProviders.tsx`, so no admin is left thinking a provider still assigns authority.
 2. **Assertions at login.** The claim profile columns, `idp_assertions`, capture of `claim_paths` at login, and `group.sync_delta`, with `login_only` only.
 3. **Mappings and effective views.** Membership, group and org role mappings, the effective views, moving `rbac.py` visibility to them, and the admin API with preview. This depends on PPLT-538's role grants and PPLT-489's org admins for the role targets.
 4. **Tags.** Build the sensitivity tables (non-MVP today, PPLT-51), `eligibility_source`, tag mappings, and the agent-visibility check.
