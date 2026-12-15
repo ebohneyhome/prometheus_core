@@ -31,7 +31,7 @@ The RBAC tables exist ([`database_schema.md`](../design/database_schema.md), mig
 - **Multiple IdPs, never linked by email.** PPLT-34 §5.4: group-to-role mappings are per IdP, so `inl-okta:prom-admins` and `partner-entra:prom-admins` are different groups; accounts are linked only through an explicit, verified step; the data model needs a per-IdP `trusted_for_tags` setting.
 - **Tags are compartmented and owned upstream.** PPLT-34 §5.3: eligibility for `ec:<id>` and `cui:<category>` comes from an IdP that is authoritative for that tag, one tag maps to one group or attribute with no wildcards, eligibility for one tag grants nothing for another, and eligibility doesn't mix across IdPs. §5.3.5: the platform doesn't keep its own record of who holds which EC access.
 - **Provision in bulk, enforce per person.** PPLT-34 P11 and §9.1: access is granted through IdP groups mapped at org or project level, and direct per-person grants are the exception (Q-6). P7: fail closed.
-- **One IdP per org.** PPLT-40, as built: every org has one `oidc_provider_id`, and an org member must sign in through that IdP. SysAdmin is the `users.is_sys_admin` flag, not a role. Roles carry no scope; the table they are granted through sets the scope.
+- **One IdP per org.** PPLT-40, as built: every org has one `oidc_provider_id`. PPLT-40, as designed and not yet built: an org member must sign in through that IdP, and SysAdmin is a `users.is_sys_admin` flag, not a role ([`database_schema.md`](../design/database_schema.md)). Today the only admin signal is `users.role == "admin"`. Roles carry no scope; the table they are granted through sets the scope.
 
 ### Two kinds of IdP
 
